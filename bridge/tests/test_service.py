@@ -134,12 +134,12 @@ def test_a_short_pause_never_shortens_the_normal_backoff(service, anylist):
     assert service._delay() >= 20 * 2 * 0.85
 
 
-def test_an_absurd_pause_is_capped_at_an_hour(service, anylist):
+def test_an_absurd_pause_is_capped_at_two_hours(service, anylist):
     anylist.fail_on_fetch = RetryLater("broken header", retry_after=10**9)
 
     service.run_cycle()
 
-    assert service._delay() <= 3600 * 1.1
+    assert service._delay() <= 2 * 3600 * 1.1
 
 
 def test_the_pause_is_forgotten_after_a_success(service, anylist):

@@ -138,9 +138,9 @@ apps included, and lifts an hour after it starts. Check the count:
 vta status    # anylist_downloads.downloads_last_hour, and last_refresh_reason
 ```
 
-Steady state is a handful an hour. If it is near `hourly_budget`, something is
+Steady state is about one an hour. If it is near `hourly_budget`, something is
 invalidating the copy constantly; `vta logs` shows one `downloaded the AnyList
-account (<reason>; n/40 this hour)` line per download. To stop everything
+account (<reason>; n/12 this hour)` line per download. To stop everything
 while you investigate, remove the agents with `uninstall.sh`. `vta stop` is
 not enough: launchd restarts the jobs straight away.
 
@@ -161,16 +161,22 @@ only when:
 | Nothing in memory (start-up, re-login) | `no-copy` |
 | AnyList's websocket pushed a change, including our own writes' echoes | `push` |
 | A write failed, so the copy may be wrong | `write-failed` |
-| The websocket is down and the copy is over 5 minutes old | `websocket-down` |
-| The copy is over 15 minutes old, in case a push was missed | `max-age` |
+| The websocket is down and the copy is over 30 minutes old | `websocket-down` |
+| The copy is over an hour old, in case a push was missed | `max-age` |
 
 Hard limits apply on top of those, whatever the reason:
 
-- at most one download a minute,
-- at most 40 in any rolling hour,
+- at most one download every five minutes,
+- at most 12 in any rolling hour,
 - after a failed download, nothing reaches AnyList at all, reads or writes,
-  for 1, 2, 4… minutes up to an hour, or longer if AnyList sends `Retry-After`.
-  A 429 on a write does the same.
+  for 1, 2, 4… minutes, or longer if AnyList sends `Retry-After`,
+- any refusal (a 4xx other than 401 or 404) on a download, or a 429 on a
+  write, is taken to be a suspension and waited out for 65 minutes.
+
+These limits were tightened from 40 an hour after the account was suspended a
+second time. AnyList does not publish its threshold. Voice adds are writes and
+never wait on a download, so the cost is only that edits made in the AnyList
+app can take up to five minutes to reach the Keep note.
 
 The limits are recorded in `anylist-downloads.json` in the state directory, so
 a crash loop cannot reset them. When one applies, the sidecar answers 503 with

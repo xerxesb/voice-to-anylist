@@ -33,8 +33,9 @@ log = logging.getLogger(__name__)
 MAX_BACKOFF_SECONDS = 600.0
 
 # A side asking to be left alone is obeyed even past the backoff ceiling, up
-# to this.  AnyList's own suspension lasts an hour.
-MAX_RETRY_AFTER_SECONDS = 3600.0
+# to this.  AnyList's own suspension lasts an hour, and the sidecar waits it
+# out with a margin.
+MAX_RETRY_AFTER_SECONDS = 2 * 3600.0
 
 
 @dataclass

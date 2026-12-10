@@ -34,13 +34,22 @@ const path = require('path');
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
+// Deliberately far below anything AnyList has complained about.  The account
+// was suspended a second time with a cap of forty an hour on the books, and
+// AnyList does not say where its line is; it may be bytes rather than requests, and this account's
+// recipes and meal plan make every download large.  Freshness is the cheap
+// side of this trade: voice adds are writes and never wait on a download, so
+// only edits made in the AnyList app are slower to reach the Keep note.
 const DEFAULTS = Object.freeze({
-  minIntervalMs: MINUTE,
-  maxAgeMs: 15 * MINUTE,
-  disconnectedMaxAgeMs: 5 * MINUTE,
-  hourlyBudget: 40,
+  minIntervalMs: 5 * MINUTE,
+  maxAgeMs: HOUR,
+  disconnectedMaxAgeMs: 30 * MINUTE,
+  hourlyBudget: 12,
   failureBackoffMs: MINUTE,
-  maxBackoffMs: HOUR,
+  // AnyList's suspension lasts an hour from when it starts.  Anything that
+  // looks like one waits that out with a margin, rather than probing it.
+  suspensionBackoffMs: 65 * MINUTE,
+  maxBackoffMs: 65 * MINUTE,
 });
 
 /** Why a request cannot be served right now, with when to come back. */
@@ -191,7 +200,13 @@ class FetchPolicy {
       this.limits.maxBackoffMs,
     );
     const asked = parseRetryAfter(retryAfterOf(error), now) || 0;
-    this.cooldownUntil = now + Math.max(backoff, asked);
+    // A refusal is not a blip.  What AnyList sends while syncing is suspended
+    // is undocumented, so any 4xx bar 401 (which the package already retries
+    // after refreshing its token) and 404 is taken to be one.
+    const status = statusOf(error);
+    const refused = status >= 400 && status < 500 && status !== 401 && status !== 404;
+    const floor = refused ? this.limits.suspensionBackoffMs : 0;
+    this.cooldownUntil = now + Math.max(backoff, asked, floor);
     this.lastError = describe(error);
     this._save();
   }

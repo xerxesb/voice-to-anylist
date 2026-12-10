@@ -199,6 +199,17 @@ def test_during_the_pause_nothing_reaches_anylist(limited):
     assert _downloads(base_url) == 1
 
 
+def test_a_refused_download_is_waited_out_as_a_suspension(limited):
+    """What AnyList sends while syncing is suspended is undocumented."""
+    base_url, api = limited
+    _stub(base_url, "fail-download", {"statusCode": 403})
+
+    with pytest.raises(RetryLater) as raised:
+        api.fetch()
+
+    assert raised.value.retry_after >= 65 * 60 - 5
+
+
 def test_anylist_asking_for_an_hour_gets_an_hour(limited):
     base_url, api = limited
     _stub(base_url, "fail-download", {"statusCode": 429, "retryAfter": 3600})
@@ -230,7 +241,7 @@ def test_stats_report_the_budget(limited):
 
     stats = _stats(base_url)
     assert stats["downloads_last_hour"] == 1
-    assert stats["hourly_budget"] == 40
+    assert stats["hourly_budget"] == 12
     assert stats["last_refresh_reason"] == "no-copy"
     assert stats["websocket_open"] is True
 
